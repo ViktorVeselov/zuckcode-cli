@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/solid */
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { useKeyboard } from "@opentui/solid"
-import "opentui-spinner/solid"
+import { registerSpinner } from "opentui-spinner/solid"
+registerSpinner()
 import { Show, createMemo, indexArray } from "solid-js"
 import { SPINNER_FRAMES } from "@zuckcli/tui/component/spinner"
 import { RunEntryContent, separatorRows } from "./scrollback.writer"
