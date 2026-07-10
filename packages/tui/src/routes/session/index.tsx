@@ -39,6 +39,7 @@ import type {
 } from "@zuckcli/sdk/v2"
 import { useLocal } from "../../context/local"
 import { Locale } from "../../util/locale"
+import { useConnected } from "../../component/use-connected"
 import { webSearchProviderLabel } from "../../util/tool-display"
 import { useRenderer, useTerminalDimensions, type JSX } from "@opentui/solid"
 import { useSDK } from "../../context/sdk"
@@ -177,6 +178,7 @@ function use() {
 
 export function Session() {
   const setEpilogue = useEpilogue()
+  const connected = useConnected()
   const clipboard = useClipboard()
   const writeExport = async (file: string, content: string) => {
     await mkdir(path.dirname(file), { recursive: true })
@@ -1184,6 +1186,23 @@ export function Session() {
                 scrollAcceleration={scrollAcceleration()}
               >
                 <box height={1} />
+                <Show when={messages().length === 0 && !connected()}>
+                  <box
+                    border={["top", "bottom", "left", "right"]}
+                    borderColor={theme.warning}
+                    paddingLeft={2}
+                    paddingRight={2}
+                    paddingTop={1}
+                    paddingBottom={1}
+                    marginTop={1}
+                    gap={1}
+                    customBorderChars={SplitBorder.customBorderChars}
+                  >
+                    <text fg={theme.warning} bold={true}>⚠️  Model Not Configured</text>
+                    <text fg={theme.text}>Your model is not configured yet.</text>
+                    <text fg={theme.text}>Please type <span style={{ fg: theme.textMuted }}>/connect</span> and press Enter to configure your local or cloud models.</text>
+                  </box>
+                </Show>
                 <For each={messages()}>
                   {(message, index) => (
                     <Switch>
