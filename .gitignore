@@ -1,0 +1,39 @@
+# Dependency directories
+node_modules/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.svelte-kit/
+.turbo/
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Debug logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+bun-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local databases and runtime state
+*.db
+*.sqlite
+db.sqlite
+.sqlite/
+.cache/
+
+# Local developer configurations
+.env
+.env.*
+!.env.example
+/packages/zuckcli/zuckcli.json
+/packages/zuckcli/zuckcli.jsonc
