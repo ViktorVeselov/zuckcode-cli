@@ -24,9 +24,9 @@ const archMap = {
 
 const platform = platformMap[os.platform()] ?? os.platform()
 const arch = archMap[os.arch()] ?? os.arch()
-const base = `zuckcli-${platform}-${arch}`
-const sourceBinary = platform === "windows" ? "zuckcli.exe" : "zuckcli"
-const targetBinary = path.join(__dirname, "bin", "zuckcli.exe")
+const base = `zuckcode-cli-${platform}-${arch}`
+const sourceBinary = platform === "windows" ? "ZuckCLI.exe" : "ZuckCLI"
+const targetBinary = path.join(__dirname, "bin", sourceBinary)
 
 function supportsAvx2() {
   if (arch !== "x64") return false

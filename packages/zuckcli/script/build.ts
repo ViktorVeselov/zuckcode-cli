@@ -146,7 +146,7 @@ if (!skipInstall) {
 }
 for (const item of targets) {
   const name = [
-    pkg.name,
+    "zuckcode-cli",
     // changing to win32 flags npm for some reason
     item.os === "win32" ? "windows" : item.os,
     item.arch,
@@ -181,7 +181,12 @@ for (const item of targets) {
       autoloadDotenv: false,
       autoloadTsconfig: true,
       autoloadPackageJson: true,
-      target: name.replace(pkg.name, "bun") as any,
+      target: `bun-${[
+          item.os === "win32" ? "windows" : item.os,
+          item.arch,
+          item.avx2 === false ? "baseline" : undefined,
+          item.abi === undefined ? undefined : item.abi,
+        ].filter(Boolean).join("-")}` as any,
       outfile: `dist/${name}/bin/ZuckCLI`,
       execArgv: [`--user-agent=zuckcli/${Script.version}`, "--use-system-ca", "--"],
       windows: {},
