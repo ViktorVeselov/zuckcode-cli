@@ -145,8 +145,7 @@ if (!skipInstall) {
   await $`bun install --os="*" --cpu="*" @ff-labs/fff-bun@${pkg.dependencies["@ff-labs/fff-bun"]}`
 }
 for (const item of targets) {
-  const name = [
-    "zuckcode-cli",
+  const suffix = [
     // changing to win32 flags npm for some reason
     item.os === "win32" ? "windows" : item.os,
     item.arch,
@@ -155,6 +154,7 @@ for (const item of targets) {
   ]
     .filter(Boolean)
     .join("-")
+  const name = `@zuckcode-cli/${suffix}`
   console.log(`building ${name}`)
   await $`mkdir -p dist/${name}/bin`
 

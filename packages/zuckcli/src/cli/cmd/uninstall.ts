@@ -129,10 +129,10 @@ async function showRemovalSummary(targets: RemovalTargets, method: Installation.
 
   if (method !== "curl" && method !== "unknown") {
     const cmds: Record<string, string> = {
-      npm: "npm uninstall -g zuckcli-ai",
-      pnpm: "pnpm uninstall -g zuckcli-ai",
-      bun: "bun remove -g zuckcli-ai",
-      yarn: "yarn global remove zuckcli-ai",
+      npm: "npm uninstall -g zuck-cli",
+      pnpm: "pnpm uninstall -g zuck-cli",
+      bun: "bun remove -g zuck-cli",
+      yarn: "yarn global remove zuck-cli",
       brew: "brew uninstall zuckcli",
       choco: "choco uninstall zuckcli",
       scoop: "scoop uninstall zuckcli",
@@ -180,10 +180,10 @@ async function executeUninstall(method: Installation.Method, targets: RemovalTar
 
   if (method !== "curl" && method !== "unknown") {
     const cmds: Record<string, string[]> = {
-      npm: ["npm", "uninstall", "-g", "zuckcli-ai"],
-      pnpm: ["pnpm", "uninstall", "-g", "zuckcli-ai"],
-      bun: ["bun", "remove", "-g", "zuckcli-ai"],
-      yarn: ["yarn", "global", "remove", "zuckcli-ai"],
+      npm: ["npm", "uninstall", "-g", "zuck-cli"],
+      pnpm: ["pnpm", "uninstall", "-g", "zuck-cli"],
+      bun: ["bun", "remove", "-g", "zuck-cli"],
+      yarn: ["yarn", "global", "remove", "zuck-cli"],
       brew: ["brew", "uninstall", "zuckcli"],
       choco: ["choco", "uninstall", "zuckcli"],
       scoop: ["scoop", "uninstall", "zuckcli"],

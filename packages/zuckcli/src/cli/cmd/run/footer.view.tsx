@@ -8,10 +8,10 @@
 // All state comes from the parent RunFooter through SolidJS signals.
 // The view itself is stateless except for derived memos.
 /** @jsxImportSource @opentui/solid */
-import { useTerminalDimensions } from "@opentui/solid"
+import { useTerminalDimensions, extend } from "@opentui/solid"
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
-import { registerSpinner } from "opentui-spinner/solid"
-registerSpinner()
+import { SpinnerRenderable } from "opentui-spinner"
+extend({ spinner: SpinnerRenderable })
 import { createColors, createFrames } from "@zuckcli/tui/ui/spinner"
 import {
   RUN_SUBAGENT_PANEL_ROWS,
@@ -434,6 +434,14 @@ export function RunFooterView(props: RunFooterViewProps) {
       provider: undefined,
       // Prefer without provider, but keep it on the shared width policy if we add it back.
     }
+  })
+  const isApiKeyMissing = createMemo(() => {
+    const current = props.currentModel()
+    if (!current) return false
+    const provider = props.providers()?.find((p) => p.id === current.providerID)
+    if (!provider) return false
+    if (provider.id === "local-llm" || provider.id === "zuckcli") return false
+    return !provider.key
   })
   const statusColor = createMemo(() => {
     if (exiting()) {
@@ -862,20 +870,37 @@ export function RunFooterView(props: RunFooterViewProps) {
                   </box>
                 </Show>
 
-                <Show when={responsive().statusline.showModel && modelStatus()}>
+                <Show
+                  when={responsive().statusline.showModel && modelStatus()}
+                  fallback={
+                    <Show when={responsive().statusline.showModel && !props.providers()}>
+                      <box paddingRight={1} backgroundColor="transparent" flexShrink={0}>
+                        <text fg={theme().muted} wrapMode="none">
+                          · Loading...
+                        </text>
+                      </box>
+                    </Show>
+                  }
+                >
                   {(info) => (
                     <box paddingRight={1} backgroundColor="transparent" flexShrink={0}>
                       <text fg={theme().text} wrapMode="none">
                         {info().model}
-                        <Show when={info().provider}>
-                          {(provider) => <span style={{ fg: theme().muted }}> {provider()}</span>}
-                        </Show>
-                        <Show when={info().variant}>
-                          {(variant) => (
-                            <>
-                              <span style={{ fg: theme().warning, bold: true }}> {variant()}</span>
-                            </>
-                          )}
+                        <Show when={isApiKeyMissing()} fallback={
+                          <>
+                            <Show when={info().provider}>
+                              {(provider) => <span style={{ fg: theme().muted }}> {provider()}</span>}
+                            </Show>
+                            <Show when={info().variant}>
+                              {(variant) => (
+                                <>
+                                  <span style={{ fg: theme().warning, bold: true }}> {variant()}</span>
+                                </>
+                              )}
+                            </Show>
+                          </>
+                        }>
+                          <span style={{ fg: theme().warning }}> API not set</span>
                         </Show>
                       </text>
                     </box>

@@ -19,12 +19,6 @@ async function publish(dir: string, name: string, version: string) {
     console.log(`already published ${name}@${version}`)
     return
   }
-  // Non-blocking banner so the operator can see progress. Intentionally does
-  // NOT touch stdin — npm needs a clean TTY to show its interactive
-  // "Press ENTER to open in the browser" publish-approval prompt.
-  console.log(
-    `\n>>> Publishing ${name}@${version} — when npm prints "Press ENTER to open in the browser", press ENTER and approve in the browser.`,
-  )
   await $`rm -f *.tgz`.cwd(dir).nothrow()
   await $`npm pack --pack-destination /tmp`.cwd(dir)
   // Shell out through the system shell so npm inherits a real TTY and can
@@ -35,12 +29,27 @@ async function publish(dir: string, name: string, version: string) {
     process.platform === "win32"
       ? ["cmd", "/c", publishCmd]
       : ["sh", "-c", publishCmd]
-  const proc = Bun.spawn(shellCmd, {
-    cwd: dir,
-    stdio: ["inherit", "inherit", "inherit"],
-  })
-  const exitCode = await proc.exited
-  if (exitCode !== 0) failures.push(name)
+
+  let attempts = 3
+  while (attempts > 0) {
+    console.log(
+      `\n>>> Publishing ${name}@${version} (Attempt ${4 - attempts}/3) — when npm prints "Press ENTER to open in the browser", press ENTER and approve in the browser.`,
+    )
+    const proc = Bun.spawn(shellCmd, {
+      cwd: dir,
+      stdio: ["inherit", "inherit", "inherit"],
+    })
+    const exitCode = await proc.exited
+    if (exitCode === 0) {
+      return
+    }
+    attempts--
+    if (attempts > 0) {
+      console.log(`Publish failed for ${name}. Waiting 30 seconds before retrying...`)
+      await new Promise((resolve) => setTimeout(resolve, 30000))
+    }
+  }
+  failures.push(name)
 }
 
 const failures: string[] = []
@@ -48,7 +57,7 @@ const failures: string[] = []
 const binaries: Record<string, string> = {}
 for (const filepath of new Bun.Glob("**/package.json").scanSync({ cwd: "./dist" })) {
   const itemPkg = await Bun.file(`./dist/${filepath}`).json()
-  if (itemPkg.name === "zuckcode-cli") continue
+  if (itemPkg.name === "zuck-cli") continue
   binaries[itemPkg.name] = itemPkg.version
 }
 console.log("binaries", binaries)
@@ -58,7 +67,7 @@ await $`mkdir -p ./dist/${pkg.name}`
 await $`mkdir -p ./dist/${pkg.name}/bin`
 await $`cp ./script/postinstall.mjs ./dist/${pkg.name}/postinstall.mjs`
 await Bun.file(`./dist/${pkg.name}/LICENSE`).write(await Bun.file("../../LICENSE").text())
-await Bun.file(`./dist/${pkg.name}/bin/zuckcode-cli.js`).write(
+await Bun.file(`./dist/${pkg.name}/bin/zuck-cli.js`).write(
   `#!/usr/bin/env node
 const { execFileSync } = require("child_process")
 const path = require("path")
@@ -71,9 +80,9 @@ catch { process.exit(1) }
 await Bun.file(`./dist/${pkg.name}/package.json`).write(
   JSON.stringify(
     {
-      name: "zuckcode-cli",
+      name: "zuck-cli",
       bin: {
-        "zuckcode-cli": "./bin/zuckcode-cli.js",
+        "zuck-cli": "./bin/zuck-cli.js",
       },
       scripts: {
         postinstall: "node ./postinstall.mjs",
@@ -92,8 +101,9 @@ await Bun.file(`./dist/${pkg.name}/package.json`).write(
 
 for (const [name] of Object.entries(binaries)) {
   await publish(`./dist/${name}`, name, binaries[name])
+  await new Promise((resolve) => setTimeout(resolve, 10000))
 }
-await publish(`./dist/${pkg.name}`, "zuckcode-cli", version)
+await publish(`./dist/${pkg.name}`, "zuck-cli", version)
 
 if (failures.length) {
   console.error(`\nPublish failed for ${failures.length} package(s):`)
@@ -101,7 +111,7 @@ if (failures.length) {
   process.exit(1)
 }
 
-const image = "ghcr.io/ViktorVeselov/zuckcode-cli"
+const image = "ghcr.io/ViktorVeselov/zuck-cli"
 const platforms = "linux/amd64,linux/arm64"
 const tags = [`${image}:${version}`, `${image}:${Script.channel}`]
 const tagFlags = tags.flatMap((t) => ["-t", t])
@@ -110,10 +120,10 @@ const tagFlags = tags.flatMap((t) => ["-t", t])
 if (Script.release) {
   await $`docker buildx build --platform ${platforms} ${tagFlags} --push .`
   // Calculate SHA values
-  const arm64Sha = await $`sha256sum ./dist/zuckcode-cli-linux-arm64.tar.gz | cut -d' ' -f1`.text().then((x) => x.trim())
-  const x64Sha = await $`sha256sum ./dist/zuckcode-cli-linux-x64.tar.gz | cut -d' ' -f1`.text().then((x) => x.trim())
-  const macX64Sha = await $`sha256sum ./dist/zuckcode-cli-darwin-x64.zip | cut -d' ' -f1`.text().then((x) => x.trim())
-  const macArm64Sha = await $`sha256sum ./dist/zuckcode-cli-darwin-arm64.zip | cut -d' ' -f1`.text().then((x) => x.trim())
+  const arm64Sha = await $`sha256sum ./dist/zuck-cli-linux-arm64.tar.gz | cut -d' ' -f1`.text().then((x) => x.trim())
+  const x64Sha = await $`sha256sum ./dist/zuck-cli-linux-x64.tar.gz | cut -d' ' -f1`.text().then((x) => x.trim())
+  const macX64Sha = await $`sha256sum ./dist/zuck-cli-darwin-x64.zip | cut -d' ' -f1`.text().then((x) => x.trim())
+  const macArm64Sha = await $`sha256sum ./dist/zuck-cli-darwin-arm64.zip | cut -d' ' -f1`.text().then((x) => x.trim())
 
   const [pkgver, _subver = ""] = Script.version.split(/(-.*)/, 2)
 
@@ -122,32 +132,32 @@ if (Script.release) {
     "# Maintainer: dax",
     "# Maintainer: adam",
     "",
-    "pkgname='zuckcode-cli-bin'",
+    "pkgname='zuck-cli-bin'",
     `pkgver=${pkgver}`,
     `_subver=${_subver}`,
     "options=('!debug' '!strip')",
     "pkgrel=1",
     "pkgdesc='The AI coding agent built for the terminal.'",
-    "url='https://github.com/ViktorVeselov/zuckcode-cli'",
+    "url='https://github.com/ViktorVeselov/zuck-cli'",
     "arch=('aarch64' 'x86_64')",
     "license=('MIT')",
-    "provides=('zuckcode-cli')",
-    "conflicts=('zuckcode-cli')",
+    "provides=('zuck-cli')",
+    "conflicts=('zuck-cli')",
     "depends=('ripgrep')",
     "",
-    `source_aarch64=("\${pkgname}_\${pkgver}_aarch64.tar.gz::https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v\${pkgver}\${_subver}/zuckcode-cli-linux-arm64.tar.gz")`,
+    `source_aarch64=("\${pkgname}_\${pkgver}_aarch64.tar.gz::https://github.com/ViktorVeselov/zuck-cli/releases/download/v\${pkgver}\${_subver}/zuck-cli-linux-arm64.tar.gz")`,
     `sha256sums_aarch64=('${arm64Sha}')`,
 
-    `source_x86_64=("\${pkgname}_\${pkgver}_x86_64.tar.gz::https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v\${pkgver}\${_subver}/zuckcode-cli-linux-x64.tar.gz")`,
+    `source_x86_64=("\${pkgname}_\${pkgver}_x86_64.tar.gz::https://github.com/ViktorVeselov/zuck-cli/releases/download/v\${pkgver}\${_subver}/zuck-cli-linux-x64.tar.gz")`,
     `sha256sums_x86_64=('${x64Sha}')`,
     "",
     "package() {",
-    '  install -Dm755 ./zuckcode-cli "${pkgdir}/usr/bin/zuckcode-cli"',
+    '  install -Dm755 ./zuck-cli "${pkgdir}/usr/bin/zuck-cli"',
     "}",
     "",
   ].join("\n")
 
-  for (const [pkg, pkgbuild] of [["zuckcode-cli-bin", binaryPkgbuild]]) {
+  for (const [pkg, pkgbuild] of [["zuck-cli-bin", binaryPkgbuild]]) {
     for (let i = 0; i < 30; i++) {
       try {
         await $`rm -rf ./dist/aur-${pkg}`
@@ -172,45 +182,45 @@ if (Script.release) {
     "# frozen_string_literal: true",
     "",
     "# This file was generated by GoReleaser. DO NOT EDIT.",
-    "class ZuckcodeCli < Formula",
+    "class ZuckCli < Formula",
     `  desc "The AI coding agent built for the terminal."`,
-    `  homepage "https://github.com/ViktorVeselov/zuckcode-cli"`,
+    `  homepage "https://github.com/ViktorVeselov/zuck-cli"`,
     `  version "${Script.version.split("-")[0]}"`,
     "",
     `  depends_on "ripgrep"`,
     "",
     "  on_macos do",
     "    if Hardware::CPU.intel?",
-    `      url "https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v${Script.version}/zuckcode-cli-darwin-x64.zip"`,
+    `      url "https://github.com/ViktorVeselov/zuck-cli/releases/download/v${Script.version}/zuck-cli-darwin-x64.zip"`,
     `      sha256 "${macX64Sha}"`,
     "",
     "      def install",
-    '        bin.install "zuckcode-cli"',
+    '        bin.install "zuck-cli"',
     "      end",
     "    end",
     "    if Hardware::CPU.arm?",
-    `      url "https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v${Script.version}/zuckcode-cli-darwin-arm64.zip"`,
+    `      url "https://github.com/ViktorVeselov/zuck-cli/releases/download/v${Script.version}/zuck-cli-darwin-arm64.zip"`,
     `      sha256 "${macArm64Sha}"`,
     "",
     "      def install",
-    '        bin.install "zuckcode-cli"',
+    '        bin.install "zuck-cli"',
     "      end",
     "    end",
     "  end",
     "",
     "  on_linux do",
     "    if Hardware::CPU.intel? and Hardware::CPU.is_64_bit?",
-    `      url "https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v${Script.version}/zuckcode-cli-linux-x64.tar.gz"`,
+    `      url "https://github.com/ViktorVeselov/zuck-cli/releases/download/v${Script.version}/zuck-cli-linux-x64.tar.gz"`,
     `      sha256 "${x64Sha}"`,
     "      def install",
-    '        bin.install "zuckcode-cli"',
+    '        bin.install "zuck-cli"',
     "      end",
     "    end",
     "    if Hardware::CPU.arm? and Hardware::CPU.is_64_bit?",
-    `      url "https://github.com/ViktorVeselov/zuckcode-cli/releases/download/v${Script.version}/zuckcode-cli-linux-arm64.tar.gz"`,
+    `      url "https://github.com/ViktorVeselov/zuck-cli/releases/download/v${Script.version}/zuck-cli-linux-arm64.tar.gz"`,
     `      sha256 "${arm64Sha}"`,
     "      def install",
-    '        bin.install "zuckcode-cli"',
+    '        bin.install "zuck-cli"',
     "      end",
     "    end",
     "  end",
@@ -227,8 +237,8 @@ if (Script.release) {
   const tap = `https://x-access-token:${token}@github.com/ViktorVeselov/homebrew-tap.git`
   await $`rm -rf ./dist/homebrew-tap`
   await $`git clone ${tap} ./dist/homebrew-tap`
-  await Bun.file("./dist/homebrew-tap/zuckcode-cli.rb").write(homebrewFormula)
-  await $`cd ./dist/homebrew-tap && git add zuckcode-cli.rb`
+  await Bun.file("./dist/homebrew-tap/zuck-cli.rb").write(homebrewFormula)
+  await $`cd ./dist/homebrew-tap && git add zuck-cli.rb`
   if ((await $`cd ./dist/homebrew-tap && git diff --cached --quiet`.nothrow()).exitCode !== 0) {
     await $`cd ./dist/homebrew-tap && git commit -m "Update to v${Script.version}"`
     await $`cd ./dist/homebrew-tap && git push`

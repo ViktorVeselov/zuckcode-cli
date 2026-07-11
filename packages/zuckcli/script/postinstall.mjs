@@ -24,7 +24,7 @@ const archMap = {
 
 const platform = platformMap[os.platform()] ?? os.platform()
 const arch = archMap[os.arch()] ?? os.arch()
-const base = `zuckcode-cli-${platform}-${arch}`
+const base = `@zuckcode-cli/${platform}-${arch}`
 const sourceBinary = platform === "windows" ? "ZuckCLI.exe" : "ZuckCLI"
 const targetBinary = path.join(__dirname, "bin", sourceBinary)
 
@@ -135,7 +135,8 @@ function installPackage(name) {
       { stdio: "inherit", windowsHide: true },
     )
     if (result.status !== 0) return
-    const packageDir = path.join(temp, "node_modules", name)
+    // Scoped packages (e.g. @zuckcode-cli/windows-x64) live under node_modules/@zuckcode-cli/windows-x64
+    const packageDir = path.join(temp, "node_modules", ...name.split("/"))
     copyBinary(path.join(packageDir, "bin", sourceBinary), targetBinary)
     return true
   } finally {
