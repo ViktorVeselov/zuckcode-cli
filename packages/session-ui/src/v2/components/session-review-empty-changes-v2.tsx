@@ -1,6 +1,5 @@
 import { useI18n } from "@zuckcli/ui/context/i18n"
 import { Icon } from "@zuckcli/ui/v2/icon"
-import "./session-review-v2.css"
 
 export function SessionReviewEmptyChangesV2() {
   const i18n = useI18n()

@@ -1,7 +1,6 @@
 import { Checkbox as Kobalte } from "@kobalte/core/checkbox"
 import { Show, splitProps, type JSX } from "solid-js"
 import type { ComponentProps } from "solid-js"
-import "./checkbox-v2.css"
 
 export interface CheckboxV2Props extends ComponentProps<typeof Kobalte> {
   label: JSX.Element

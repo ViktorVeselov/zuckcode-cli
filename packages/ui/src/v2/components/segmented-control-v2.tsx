@@ -10,7 +10,6 @@ import {
   type ParentProps,
 } from "solid-js"
 import type { ComponentProps } from "solid-js"
-import "./segmented-control-v2.css"
 
 type OnChange = (value: string | null) => void
 

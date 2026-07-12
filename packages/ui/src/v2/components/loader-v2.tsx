@@ -1,5 +1,4 @@
 import { splitProps, type ComponentProps } from "solid-js"
-import "./loader-v2.css"
 
 export function LoaderV2(props: ComponentProps<"svg">) {
   const [local, rest] = splitProps(props, ["class", "classList", "width", "height"])

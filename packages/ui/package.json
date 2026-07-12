@@ -11,9 +11,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "sideEffects": [
-    "**/*.css"
-  ],
+  "sideEffects": false,
   "files": [
     "dist/**/*.d.ts",
     "src/**/*.ts",
@@ -22,7 +20,6 @@
     "!src/**/*.test.tsx",
     "!src/**/*.stories.ts",
     "!src/**/*.stories.tsx",
-    "src/**/*.css",
     "src/theme/themes/*.json",
     "src/components/app-icons/sprite.svg",
     "src/components/file-icons/sprite.svg",
@@ -41,8 +38,6 @@
     "./context/*": "./src/context/*.tsx",
     "./storybook/scaffold": "./src/storybook/scaffold.tsx",
     "./storybook/fixtures": "./src/storybook/fixtures.ts",
-    "./styles": "./src/styles/index.css",
-    "./styles/tailwind": "./src/styles/tailwind/index.css",
     "./theme": "./src/theme/index.ts",
     "./theme/*": "./src/theme/*.ts",
     "./theme/context": "./src/theme/context.tsx",
@@ -51,17 +46,13 @@
     "./icons/app": "./src/components/app-icons/types.ts",
     "./fonts/*": "./src/assets/fonts/*",
     "./audio/*": "./src/assets/audio/*",
-    "./v2/*.css": "./src/v2/components/*.css",
-    "./v2/*": "./src/v2/components/*.tsx",
-    "./v2/styles/*": "./src/v2/styles/*"
+    "./v2/*": "./src/v2/components/*.tsx"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsgo --noEmit",
     "test": "bun test src --only-failures",
-    "dev": "vite",
-    "generate:tailwind": "bun run script/tailwind.ts",
-    "generate:v2-oc2": "bun run script/build-oc2-v2-overrides.ts"
+    "dev": "vite"
   },
   "devDependencies": {
     "@solidjs/meta": "catalog:",

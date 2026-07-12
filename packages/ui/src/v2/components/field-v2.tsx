@@ -12,7 +12,6 @@ import {
   type ParentProps,
 } from "solid-js"
 import { TooltipV2 } from "./tooltip-v2"
-import "./field-v2.css"
 
 type FieldContextValue = {
   controlId: string

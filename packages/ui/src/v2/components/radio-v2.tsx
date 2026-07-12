@@ -1,7 +1,6 @@
 import { RadioGroup as Kobalte } from "@kobalte/core/radio-group"
 import { Show, splitProps, type JSX } from "solid-js"
 import type { ComponentProps, ParentProps } from "solid-js"
-import "./radio-v2.css"
 
 export interface RadioGroupV2Props extends ParentProps<ComponentProps<typeof Kobalte>> {
   label?: JSX.Element

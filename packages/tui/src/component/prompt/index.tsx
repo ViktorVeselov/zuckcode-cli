@@ -277,6 +277,14 @@ export function Prompt(props: PromptProps) {
 
   const thinkingEnabled = createMemo(() => local.model.thinking.current())
   const modelSupportsReasoning = createMemo(() => local.model.parsed().reasoning)
+  const isApiKeyMissing = createMemo(() => {
+    const value = local.model.current()
+    if (!value) return false
+    const provider = sync.data.provider.find((item) => item.id === value.providerID)
+    if (!provider) return false
+    if (provider.id === "local-llm" || provider.id === "zuckcli") return false
+    return !provider.key
+  })
 
   const [store, setStore] = createStore<{
     prompt: PromptInfo
@@ -1454,16 +1462,25 @@ export function Prompt(props: PromptProps) {
           <Switch>
             <Match when={status().type === "idle"}>
               <box flexGrow={1} paddingLeft={2}>
-                <Show when={store.mode === "shell"}>
-                  <text fg={fadeColor(theme.primary, agentMetaAlpha())}>Shell</text>
+                <Show when={!local.agent.current()}>
+                  <text fg={theme.textMuted}>Loading...</text>
                 </Show>
-                <Show when={store.mode !== "shell"}>
-                  <text fg={fadeColor(highlight(), agentMetaAlpha())}>
-                    {local.mode.current()} ({local.agent.current()?.name ?? ""})
-                  </text>
-                </Show>
-                <Show when={store.mode === "normal"}>
-                  <text fg={fadeColor(theme.textMuted, modelMetaAlpha())}> · {local.model.parsed().model}</text>
+                <Show when={local.agent.current()}>
+                  <Show when={store.mode === "shell"}>
+                    <text fg={fadeColor(theme.primary, agentMetaAlpha())}>Shell</text>
+                  </Show>
+                  <Show when={store.mode !== "shell"}>
+                    <text fg={fadeColor(highlight(), agentMetaAlpha())}>
+                      {local.mode.current()} ({local.agent.current()?.name ?? ""})
+                    </text>
+                  </Show>
+                  <Show when={store.mode === "normal"}>
+                    <Show when={isApiKeyMissing()} fallback={
+                      <text fg={fadeColor(theme.textMuted, modelMetaAlpha())}> · {local.model.parsed().model}</text>
+                    }>
+                      <text fg={fadeColor(theme.warning, modelMetaAlpha())}> · {local.model.parsed().model} API not set</text>
+                    </Show>
+                  </Show>
                 </Show>
               </box>
             </Match>

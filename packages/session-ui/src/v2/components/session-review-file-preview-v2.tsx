@@ -24,7 +24,6 @@ import type { SessionReviewExpandMode } from "./session-review-v2"
 import { createLineCommentControllerV2 } from "./line-comment-annotations-v2"
 import { LineCommentV2OverflowIcon } from "@zuckcli/ui/v2/line-comment-v2"
 import { MenuV2 } from "@zuckcli/ui/v2/menu-v2"
-import "./session-review-v2.css"
 
 type ReviewDiff = (SnapshotFileDiff & { file: string }) | VcsFileDiff
 

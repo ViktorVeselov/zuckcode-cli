@@ -1,6 +1,5 @@
 import { type ComponentProps, type JSX, Show, onMount, splitProps } from "solid-js"
 import { ButtonV2 } from "./button-v2"
-import "./line-comment-v2.css"
 
 /** Horizontal “more” glyph for the display-card overflow control (Figma outline-dots). */
 export function LineCommentV2OverflowIcon(props: ComponentProps<"svg">) {

@@ -20,7 +20,8 @@ import { resolveModelInfo, resolveRunTuiConfig, resolveSessionInfo } from "./run
 import { createRuntimeLifecycle } from "./runtime.lifecycle"
 import { trace } from "./trace"
 import { cycleVariant, formatModelLabel, resolveSavedVariant, resolveVariant, saveVariant } from "./variant.shared"
-import type { LocalReplayAnchor, LocalReplayRow, RunInput, RunPrompt, RunProvider, StreamCommit } from "./types"
+import { reusePendingTask } from "./runtime.shared"
+import type { LocalReplayAnchor, LocalReplayRow, RunCommand, RunInput, RunPrompt, RunProvider, StreamCommit } from "./types"
 
 /** @internal Exported for testing */
 export { pickVariant, resolveVariant } from "./variant.shared"
@@ -183,6 +184,19 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
   const log = trace()
   const tuiConfigTask = resolveRunTuiConfig()
   const ctx = await input.boot()
+
+  // Pre-warm the command list immediately so the first HTTP request seeds
+  // the lazy InstanceState init.  loadCatalog reuses this when it fires.
+  const commandTask: { current?: Promise<RunCommand[]> } = {}
+  const preloadCommands = () =>
+    reusePendingTask(commandTask, () =>
+      ctx.sdk.command
+        .list({ directory: ctx.directory })
+        .then((x) => x.data ?? [])
+        .catch(() => []),
+    )
+  queueMicrotask(preloadCommands)
+
   const modelTask = resolveModelInfo(ctx.sdk, ctx.directory, ctx.model)
   const sessionTask =
     ctx.resume === true
@@ -368,6 +382,23 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
     state.localRows = [...state.localRows, { commit, after }].slice(-LOCAL_REPLAY_ROW_LIMIT)
   }
 
+  // Emit the 6 built-in commands immediately — zero I/O, visible at first frame.
+  // loadCatalog overwrites this with the full list (config + MCP + skills) once
+  // all async sources resolve.
+  footer.event({
+    type: "catalog",
+    agents: [],
+    resources: [],
+    commands: [
+      { name: "init", description: "guided AGENTS.md setup", source: "command", template: "", hints: [] },
+      { name: "review", description: "review changes [commit|branch|pr], defaults to uncommitted", source: "command", template: "", hints: [] },
+      { name: "goal", description: "run a goal autonomously until it is verified", source: "command", template: "", hints: [] },
+      { name: "loop", description: "run a goal or instruction periodically in the background", source: "command", template: "", hints: [] },
+      { name: "local-llm", description: "configure local LLM provider (Ollama, HuggingFace, etc.)", source: "command", template: "", hints: [] },
+      { name: "local-llm-manager", description: "manage local LLMs (status, start, stop)", source: "command", template: "", hints: [] },
+    ],
+  })
+
   const loadCatalog = async (): Promise<void> => {
     if (footer.isClosed) {
       return
@@ -382,10 +413,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
         .list({ directory: ctx.directory })
         .then((x) => Object.values(x.data ?? {}))
         .catch(() => []),
-      ctx.sdk.command
-        .list({ directory: ctx.directory })
-        .then((x) => x.data ?? [])
-        .catch(() => []),
+      preloadCommands(),
     ])
     if (footer.isClosed) {
       return

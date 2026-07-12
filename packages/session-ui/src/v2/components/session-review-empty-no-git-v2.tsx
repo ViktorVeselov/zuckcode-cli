@@ -1,7 +1,6 @@
 import { FileIcon } from "@zuckcli/ui/file-icon"
 import { useI18n } from "@zuckcli/ui/context/i18n"
 import { ButtonV2 } from "@zuckcli/ui/v2/button-v2"
-import "./session-review-v2.css"
 
 export type SessionReviewEmptyNoGitV2Props = {
   pending: boolean
