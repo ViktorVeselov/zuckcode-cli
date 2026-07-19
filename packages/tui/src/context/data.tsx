@@ -127,6 +127,8 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
           void Promise.all([
             result.location.model.refresh(event.location),
             result.location.provider.refresh(event.location),
+            result.location.command.refresh(event.location),
+            result.location.skill.refresh(event.location),
           ])
           break
         case "session.next.agent.switched":

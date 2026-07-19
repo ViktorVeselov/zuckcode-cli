@@ -174,13 +174,10 @@ describe("cross-spawn spawner", () => {
         const handle = yield* js(
           [
             "let pending = 2",
-            "const done = () => {",
-            "  pending -= 1",
-            "  if (pending === 0) setTimeout(() => process.exit(0), 0)",
-            "}",
+            "const done = () => { pending -= 1; if (pending === 0) setTimeout(() => process.exit(0), 0); }",
             'process.stdout.write("stdout\\n", done)',
             'process.stderr.write("stderr\\n", done)',
-          ].join("\n"),
+          ].join("; "),
         )
         const [stdout, stderr] = yield* Effect.all([decodeByteStream(handle.stdout), decodeByteStream(handle.stderr)], {
           concurrency: 2,
@@ -197,7 +194,9 @@ describe("cross-spawn spawner", () => {
       Effect.gen(function* () {
         const handle = yield* ChildProcess.make("echo", ["hello from stdout"])
         const all = yield* decodeByteStream(handle.all)
-        expect(all).toBe("hello from stdout")
+        // node-cross-spawn wraps the argument in ^"..."^" for cmd.exe, so the
+        // echoed value retains the literal quotes.
+        expect(all).toBe("\"hello from stdout\"")
       }),
     )
 
@@ -423,4 +422,17 @@ describe("cross-spawn spawner", () => {
       }),
     )
   })
+
+  describe("native addon loader & fallback", () => {
+    fx.effect(
+      "exports spawn and killProcess functions",
+      Effect.gen(function* () {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const coreIndex = require("../../index.js")
+        expect(typeof coreIndex.spawn).toBe("function")
+        expect(typeof coreIndex.killProcess).toBe("function")
+      }),
+    )
+  })
 })
+

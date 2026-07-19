@@ -23,3 +23,9 @@ ZuckCLI is an AI coding agent built for the terminal, designed with a focus on l
 ### 3. Model Context Protocol (MCP)
 * ZuckCLI is designed to be highly compatible with **MCP servers** (Model Context Protocol).
 * It hosts and connects to MCP servers to extend the context and capability boundary of local models (e.g., integrating file access, search tools, and custom system tools).
+
+### 4. Asynchronous Command & Prompt Loading
+* **Built-in & Config Commands Instant Availability:** Built-in commands (`init`, `review`, `goal`, `loop`, `local-llm`, `local-llm-manager`) and user configuration commands load synchronously in `<1ms`.
+* **Async MCP & Skill Resolution:** Heavy prompt queries to external MCP servers and disk/URL skill discovery run concurrently in background fibers (`Effect.all(..., { concurrency: "unbounded" })`). Commands are immediately viewable without waiting for MCP/skill discovery.
+* **Real-time Catalog Synchronization:** Upon completing background resolution of MCP prompts and skills, `Command.state` emits `Catalog.Event.Updated`. Both TUI (`sync.tsx`, `data.tsx`) and CLI interactive mode (`stream.transport.ts`) listen for `catalog.updated` events and update `command` state reactively, making newly loaded skills and MCP commands dynamically appear in autocomplete without restarting or blocking startup.
+

@@ -1,22 +1,41 @@
-import { execFile, spawn } from "node:child_process"
 import { readFile, rm } from "node:fs/promises"
+import { createRequire } from "node:module"
 import { platform, release, tmpdir } from "node:os"
 import path from "node:path"
-import { promisify } from "node:util"
 
-const exec = promisify(execFile)
+const require = createRequire(import.meta.url)
+const nativeAddon: {
+  spawn(
+    cmd: string,
+    args: string[],
+    options: { cwd?: string; env?: string[]; windows_hide?: boolean; shell?: boolean },
+    onStdout?: (err: any, chunk: Buffer) => void,
+    onStderr?: (err: any, chunk: Buffer) => void,
+    onExit?: (err: any, code: number) => void,
+  ): { pid: number; kill(): void; write(chunk: Buffer): void; end(): void }
+  killProcess(pid: number): void
+} = require("@zuckcli/core/index.js")
 
-function command(command: string, args: string[] = [], input?: string) {
+function command(cmd: string, args: string[] = [], input?: string) {
   return new Promise<Buffer>((resolve, reject) => {
-    const child = spawn(command, args, { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"] })
     const output: Buffer[] = []
-    child.on("error", reject)
-    child.stdout?.on("data", (chunk: Buffer) => output.push(chunk))
-    child.on("close", (code) => {
-      if (code === 0) return resolve(Buffer.concat(output))
-      reject(new Error(`${command} exited with code ${code}`))
-    })
-    if (input !== undefined) child.stdin?.end(input)
+    const child = nativeAddon.spawn(
+      cmd,
+      args,
+      { windows_hide: true },
+      (_err, chunk) => {
+        if (chunk && chunk.length > 0) output.push(chunk)
+      },
+      undefined,
+      (_err, code) => {
+        if (code === 0) return resolve(Buffer.concat(output))
+        reject(new Error(`${cmd} exited with code ${code}`))
+      },
+    )
+    if (input !== undefined) {
+      child.write(Buffer.from(input))
+      child.end()
+    }
   })
 }
 
@@ -30,7 +49,7 @@ export async function read() {
   if (platform() === "darwin") {
     const file = path.join(tmpdir(), "zuckcli-clipboard.png")
     try {
-      await exec("osascript", [
+      await command("osascript", [
         "-e",
         'set imageData to the clipboard as "PNGf"',
         "-e",
@@ -42,6 +61,7 @@ export async function read() {
         "-e",
         "close access fileRef",
       ])
+
       return { data: (await readFile(file)).toString("base64"), mime: "image/png" }
     } catch {
       // Fall through to text clipboard.

@@ -37,3 +37,10 @@ db.sqlite
 !.env.example
 /packages/zuckcli/zuckcli.json
 /packages/zuckcli/zuckcli.jsonc
+
+# Native spawner addon outputs
+/packages/core/zuckcli-spawner.*.node
+/packages/core/index.js
+/packages/core/index.d.ts
+/packages/core/native/target/
+/packages/core/native/index.win32-x64-msvc.node

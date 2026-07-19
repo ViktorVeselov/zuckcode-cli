@@ -22,8 +22,8 @@ import {
   ProcessId,
 } from "effect/unstable/process/ChildProcessSpawner"
 import * as NodeChildProcess from "node:child_process"
-import { PassThrough } from "node:stream"
-import launch from "cross-spawn"
+import { EventEmitter } from "node:events"
+import { PassThrough, Readable, Writable } from "node:stream"
 import { makeGlobalNode } from "./effect/app-node"
 import { filesystem, path } from "./effect/app-node-platform"
 
@@ -264,10 +264,120 @@ export const make = Effect.gen(function* () {
     return { stdout, stderr, all: Stream.merge(stdout, stderr) }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const nativeAddon: {
+    spawn(
+      cmd: string,
+      args: string[],
+      options: { cwd?: string; env?: string[]; windows_hide?: boolean; shell?: boolean },
+      onStdout?: (err: any, chunk: Buffer) => void,
+      onStderr?: (err: any, chunk: Buffer) => void,
+      onExit?: (err: any, code: number) => void,
+    ): { pid: number; kill(): void; write(chunk: Buffer): void; end(): void }
+    killProcess(pid: number): void
+  } = require("../index.js")
+
+  class StreamingChildProcess extends EventEmitter {
+    pid: number
+    stdout: Readable
+    stderr: Readable
+    stdin: Writable
+    exitCode: number | null = null
+    signalCode: NodeJS.Signals | null = null
+    killed = false
+    stdio: Array<Readable | Writable | null>
+    private nativeChild: { kill(): void; write(chunk: Buffer): void; end(): void }
+
+    constructor(cmd: string, args: string[], opts: NodeChildProcess.SpawnOptions) {
+      super()
+
+      const stdoutStream = new PassThrough()
+      const stderrStream = new PassThrough()
+
+      this.stdout = stdoutStream
+      this.stderr = stderrStream
+
+      const envArr = opts.env
+        ? Object.entries(opts.env).map(([k, v]) => `${k}=${v}`)
+        : undefined
+
+      const nativeChild = nativeAddon.spawn(
+        cmd,
+        args,
+        {
+          cwd: opts.cwd,
+          env: envArr,
+          windows_hide: opts.windowsHide,
+          shell: typeof opts.shell === "string" ? true : opts.shell,
+        },
+        (_err, chunk) => {
+          if (chunk && chunk.length > 0) {
+            stdoutStream.write(chunk)
+          }
+        },
+        (_err, chunk) => {
+          if (chunk && chunk.length > 0) {
+            stderrStream.write(chunk)
+          }
+        },
+        (_err, code) => {
+          stdoutStream.end()
+          stderrStream.end()
+          this.exitCode = code
+          this.emit("exit", code, null)
+          this.emit("close", code, null)
+        },
+      )
+
+      this.nativeChild = nativeChild
+      this.pid = nativeChild.pid
+
+      this.stdin = new Writable({
+        write(chunk: Buffer, _encoding: BufferEncoding, callback: (error?: Error | null) => void) {
+          try {
+            nativeChild.write(chunk)
+            callback()
+          } catch (e: any) {
+            callback(e)
+          }
+        },
+        final(callback: (error?: Error | null) => void) {
+          try {
+            nativeChild.end()
+            callback()
+          } catch (e: any) {
+            callback(e)
+          }
+        }
+      })
+      this.stdio = [this.stdin, this.stdout, this.stderr]
+
+      setImmediate(() => {
+        this.emit("spawn")
+      })
+    }
+
+    kill(signal?: string): boolean {
+      if (this.killed) return false
+      this.killed = true
+      try {
+        this.nativeChild.kill()
+        return true
+      } catch {
+        return false
+      }
+    }
+  }
+
   const spawn = (command: ChildProcess.StandardCommand, opts: NodeChildProcess.SpawnOptions) =>
     Effect.callback<readonly [NodeChildProcess.ChildProcess, ExitSignal], PlatformError.PlatformError>((resume) => {
       const signal = Deferred.makeUnsafe<readonly [code: number | null, signal: NodeJS.Signals | null]>()
-      const proc = launch(command.command, command.args, opts)
+      let proc: StreamingChildProcess
+      try {
+        proc = new StreamingChildProcess(command.command, command.args, opts)
+      } catch (err) {
+        return resume(Effect.fail(toPlatformError("spawn", toError(err), command)))
+      }
       let end = false
       let exit: readonly [code: number | null, signal: NodeJS.Signals | null] | undefined
       proc.on("error", (err) => {
@@ -294,18 +404,13 @@ export const make = Effect.gen(function* () {
     proc: NodeChildProcess.ChildProcess,
     signal: NodeJS.Signals,
   ) => {
-    if (globalThis.process.platform === "win32") {
-      return Effect.callback<void, PlatformError.PlatformError>((resume) => {
-        NodeChildProcess.exec(`taskkill /pid ${proc.pid} /T /F`, { windowsHide: true }, (err) => {
-          if (err) return resume(Effect.fail(toPlatformError("kill", toError(err), command)))
-          resume(Effect.void)
-        })
-      })
-    }
-
     return Effect.try({
       try: () => {
-        globalThis.process.kill(-proc.pid!, signal)
+        if ("kill" in proc && typeof proc.kill === "function") {
+          proc.kill()
+        } else {
+          nativeAddon.killProcess(proc.pid!)
+        }
       },
       catch: (err) => toPlatformError("kill", toError(err), command),
     })

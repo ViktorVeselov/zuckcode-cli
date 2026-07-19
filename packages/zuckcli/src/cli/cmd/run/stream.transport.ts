@@ -1147,6 +1147,22 @@ function createLayer(input: StreamInput) {
                   return
                 }
 
+                if (event.type === "catalog.updated") {
+                  void input.sdk.command
+                    .list(input.directory ? { directory: input.directory } : undefined)
+                    .then((res) => {
+                      if (res.data && !input.footer.isClosed) {
+                        input.footer.event({
+                          type: "catalog",
+                          agents: [],
+                          resources: [],
+                          commands: res.data,
+                        })
+                      }
+                    })
+                    .catch(() => {})
+                }
+
                 const sessionID = sid(event)
                 if (booting || replaying) {
                   if (sessionID) {

@@ -121,7 +121,14 @@ export const {
       agent: [],
       permission: {},
       question: {},
-      command: [],
+      command: [
+        { name: "init", description: "guided AGENTS.md setup", source: "command", hints: [] },
+        { name: "review", description: "review changes [commit|branch|pr], defaults to uncommitted", source: "command", hints: [] },
+        { name: "goal", description: "run a goal autonomously until it is verified", source: "command", hints: [] },
+        { name: "loop", description: "run a goal or instruction periodically in the background", source: "command", hints: [] },
+        { name: "local-llm", description: "configure local LLM provider (Ollama, HuggingFace, etc.)", source: "command", hints: [] },
+        { name: "local-llm-manager", description: "manage local LLMs (status, start, stop)", source: "command", hints: [] },
+      ],
       provider: [],
       provider_default: {},
       session: [],
@@ -170,6 +177,26 @@ export const {
 
     event.subscribe((event, { directory, workspace }) => {
       switch (event.type) {
+        case "catalog.updated": {
+          void sdk.client.command.list({ workspace }).then((x) => {
+            const builtins: Command[] = [
+              { name: "init", description: "guided AGENTS.md setup", source: "command", hints: [] },
+              { name: "review", description: "review changes [commit|branch|pr], defaults to uncommitted", source: "command", hints: [] },
+              { name: "goal", description: "run a goal autonomously until it is verified", source: "command", hints: [] },
+              { name: "loop", description: "run a goal or instruction periodically in the background", source: "command", hints: [] },
+              { name: "local-llm", description: "configure local LLM provider (Ollama, HuggingFace, etc.)", source: "command", hints: [] },
+              { name: "local-llm-manager", description: "manage local LLMs (status, start, stop)", source: "command", hints: [] },
+            ]
+            const merged = [...builtins]
+            for (const item of x.data ?? []) {
+              if (!merged.some((b) => b.name === item.name)) {
+                merged.push(item)
+              }
+            }
+            setStore("command", reconcile(merged))
+          })
+          break
+        }
         case "server.instance.disposed":
           void bootstrap()
           break
@@ -509,15 +536,38 @@ export const {
         logError("config.get")(err)
         return { data: {} }
       })
-      const [providers, providerList, capabilities, consoleState, agents, config, sessions] = await Promise.all([
+      const commandPromise = sdk.client.command.list({ workspace }, { throwOnError: true }).then((x) => {
+        logOk("command.list", x.response?.status ?? 200)
+        return x.data ?? []
+      }).catch((err) => {
+        logError("command.list")(err)
+        return []
+      })
+      const [providers, providerList, capabilities, consoleState, agents, config, commandList, sessions] = await Promise.all([
         providersPromise,
         providerListPromise,
         capabilitiesPromise,
         consoleStatePromise,
         agentsPromise.then((x) => (x as any)?.data ?? []),
         configPromise.then((x) => (x as any)?.data!),
+        commandPromise,
         ...(args.continue ? [sessionListPromise] : []),
       ])
+
+      const builtins: Command[] = [
+        { name: "init", description: "guided AGENTS.md setup", source: "command", hints: [] },
+        { name: "review", description: "review changes [commit|branch|pr], defaults to uncommitted", source: "command", hints: [] },
+        { name: "goal", description: "run a goal autonomously until it is verified", source: "command", hints: [] },
+        { name: "loop", description: "run a goal or instruction periodically in the background", source: "command", hints: [] },
+        { name: "local-llm", description: "configure local LLM provider (Ollama, HuggingFace, etc.)", source: "command", hints: [] },
+        { name: "local-llm-manager", description: "manage local LLMs (status, start, stop)", source: "command", hints: [] },
+      ]
+      const mergedCommands = [...builtins]
+      for (const item of commandList) {
+        if (!mergedCommands.some((b) => b.name === item.name)) {
+          mergedCommands.push(item)
+        }
+      }
 
       batch(() => {
         setStore("provider", reconcile(providers.providers ?? []))
@@ -527,6 +577,7 @@ export const {
         setStore("console_state", reconcile(consoleState))
         setStore("agent", reconcile(agents))
         setStore("config", reconcile(config))
+        setStore("command", reconcile(mergedCommands))
         if (sessions !== undefined) setStore("session", reconcile(sessions))
       })
 
@@ -536,13 +587,6 @@ export const {
       void Promise.all([
         ...(args.continue ? [] : [sessionListPromise.then((sessions) => setStore("session", reconcile(sessions)))]),
         consoleStatePromise.then((consoleState) => setStore("console_state", reconcile(consoleState))),
-        sdk.client.command.list({ workspace }, { throwOnError: true }).then((x) => {
-          logOk("command.list", 200)
-          setStore("command", reconcile(x.data ?? []))
-        }).catch((err) => {
-          logError("command.list")(err)
-          setStore("command", reconcile([]))
-        }),
         sdk.client.lsp.status({ workspace }, { throwOnError: true }).then((x) => {
           logOk("lsp.status", 200)
           setStore("lsp", reconcile(x.data ?? []))

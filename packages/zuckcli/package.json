@@ -5,6 +5,17 @@
   "type": "module",
   "license": "MIT",
   "private": true,
+  "description": "ZuckCLI - A powerful agentic command-line interface.",
+  "keywords": [
+    "zuck",
+    "zuckcli",
+    "zuckcode",
+    "cli",
+    "command-line",
+    "terminal",
+    "tool",
+    "developer-tools"
+  ],
   "scripts": {
     "typecheck": "tsgo --noEmit",
     "test": "bun test --timeout 30000 --only-failures",

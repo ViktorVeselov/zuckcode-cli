@@ -5,7 +5,12 @@
   "type": "module",
   "license": "MIT",
   "private": true,
+  "napi": {
+    "name": "zuckcli-spawner",
+    "triples": {}
+  },
   "scripts": {
+    "build:spawner": "napi build --cargo-cwd native --platform --release",
     "db": "bun drizzle-kit",
     "migration": "bun run script/migration.ts",
     "fix-node-pty": "bun run script/fix-node-pty.ts",
@@ -16,6 +21,7 @@
     "zuckcli": "./bin/zuckcli"
   },
   "exports": {
+    "./index.js": "./index.js",
     "./effect/layer-node": "./src/effect/layer-node.ts",
     "./effect/app-node": "./src/effect/app-node.ts",
     "./session/runner": "./src/session/runner/index.ts",
